@@ -14,8 +14,17 @@ from typing import Protocol, TypedDict
 import psycopg
 
 _MICRODOLLAR = Decimal("0.00000001")
+# Published standard rates per million tokens (developers.openai.com/api/docs/pricing).
+# gpt-5-mini is deprecated (announced shutdown 2026-12-11) and stays only as an
+# explicit-configuration compatibility option; gpt-6-luna is the default.
+GPT6_LUNA_INPUT = Decimal("0.10")
+GPT6_LUNA_OUTPUT = Decimal("0.50")
 GPT5_MINI_INPUT = Decimal("0.25")
 GPT5_MINI_OUTPUT = Decimal("2.00")
+_PUBLISHED_MODEL_RATES: dict[str, tuple[Decimal, Decimal]] = {
+    "gpt-6-luna": (GPT6_LUNA_INPUT, GPT6_LUNA_OUTPUT),
+    "gpt-5-mini": (GPT5_MINI_INPUT, GPT5_MINI_OUTPUT),
+}
 
 
 class BudgetDecision(StrEnum):
@@ -32,8 +41,8 @@ class BudgetStoreUnavailable(RuntimeError):
 class BudgetConfig:
     monthly_cap_usd: Decimal = Decimal("5")
     warning_threshold_usd: Decimal = Decimal("3")
-    input_cost_per_million: Decimal = GPT5_MINI_INPUT
-    output_cost_per_million: Decimal = GPT5_MINI_OUTPUT
+    input_cost_per_million: Decimal = GPT6_LUNA_INPUT
+    output_cost_per_million: Decimal = GPT6_LUNA_OUTPUT
     max_input_tokens: int = 128_000
     max_output_tokens: int = 4_048
 
@@ -58,19 +67,21 @@ class BudgetConfig:
     def from_environment(cls, env: Mapping[str, str], model: str) -> BudgetConfig:
         input_value = env.get("OPENAI_INPUT_COST_PER_MILLION")
         output_value = env.get("OPENAI_OUTPUT_COST_PER_MILLION")
-        if model == "gpt-5-mini":
-            input_price = Decimal(input_value or str(GPT5_MINI_INPUT))
-            output_price = Decimal(output_value or str(GPT5_MINI_OUTPUT))
-            if input_price < GPT5_MINI_INPUT or output_price < GPT5_MINI_OUTPUT:
-                raise ValueError(
-                    "gpt-5-mini token prices cannot be configured below published rates"
-                )
-        else:
+        published_rates = _PUBLISHED_MODEL_RATES.get(model)
+        if published_rates is None:
             if input_value is None or output_value is None:
                 raise ValueError(
                     "token price environment variables are required for a model override"
                 )
             input_price, output_price = Decimal(input_value), Decimal(output_value)
+        else:
+            floor_input, floor_output = published_rates
+            input_price = Decimal(input_value or str(floor_input))
+            output_price = Decimal(output_value or str(floor_output))
+            if input_price < floor_input or output_price < floor_output:
+                raise ValueError(
+                    f"{model} token prices cannot be configured below published rates"
+                )
         return cls(
             monthly_cap_usd=Decimal(env.get("CHAT_MONTHLY_BUDGET_USD", "5")),
             warning_threshold_usd=Decimal(env.get("CHAT_MONTHLY_WARNING_USD", "3")),

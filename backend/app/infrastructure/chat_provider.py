@@ -293,7 +293,7 @@ def _response_diagnostic_metadata(payload: Mapping[str, object]) -> dict[str, ob
 class ProviderLimits:
     """Explicit aggregate per-request controls, configured at application startup."""
 
-    model: str = "gpt-5-mini"
+    model: str = "gpt-6-luna"
     timeout_seconds: float = 15.0
     cost_limit_usd: float = 0.05
     # This full-turn bound is checked against the UTF-8 byte length of each complete

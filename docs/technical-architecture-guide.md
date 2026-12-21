@@ -353,10 +353,10 @@ Los límites por solicitud están explícitos en el proveedor: modelo, timeout, 
 
 ```py
 class ProviderLimits:
-    model: str = "gpt-5-mini"
+    model: str = "gpt-6-luna"
     timeout_seconds: float = 15.0
     cost_limit_usd: float = 0.05
-    max_input_tokens: int = 4_000
+    max_input_tokens: int = 128_000
     max_output_tokens: int = 4_048
 ```
 

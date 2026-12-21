@@ -54,6 +54,15 @@ def test_render_free_dockerfile_uses_no_persistent_pdf_disk() -> None:
     assert 'CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]' in dockerfile
 
 
+def test_render_blueprint_configures_current_default_model_and_rates() -> None:
+    render = (REPOSITORY_ROOT / "render.yaml").read_text(encoding="utf-8")
+
+    assert "- key: OPENAI_MODEL\n        value: gpt-6-luna" in render
+    assert '- key: OPENAI_INPUT_COST_PER_MILLION\n        value: "0.10"' in render
+    assert '- key: OPENAI_OUTPUT_COST_PER_MILLION\n        value: "0.50"' in render
+    assert "gpt-5-mini" not in render
+
+
 def test_deployment_environment_templates_keep_api_and_cors_values_non_secret() -> None:
     frontend_environment = (REPOSITORY_ROOT / "frontend" / ".env.example").read_text(
         encoding="utf-8"
