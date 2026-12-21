@@ -333,10 +333,31 @@ def test_streamed_response_rejects_malformed_completion_after_a_preview() -> Non
     assert deltas == ["preview"]
 
 
+def test_default_provider_payload_targets_gpt6_luna_at_low_effort() -> None:
+    received: dict[str, object] = {}
+
+    def transport(_: str, body: bytes, __: dict[str, str], ___: float) -> tuple[int, bytes]:
+        received["body"] = json.loads(body)
+        return (
+            200,
+            _response_with_parts(
+                [{"type": "text", "text": "Respuesta", "grounding": "general"}]
+            ),
+        )
+
+    provider = OpenAIChatProvider(api_key="key", transport=transport)
+    provider.generate("consulta general")
+
+    body = received["body"]
+    assert isinstance(body, dict)
+    assert body["model"] == "gpt-6-luna"
+    assert body["reasoning"] == {"effort": "low"}
+
+
 def test_provider_security_ceiling_defaults_remain_unchanged() -> None:
     limits = ProviderLimits()
 
-    assert limits.model == "gpt-5-mini"
+    assert limits.model == "gpt-6-luna"
     assert limits.timeout_seconds == 15.0
     assert limits.max_input_tokens == 128_000
     assert limits.max_output_tokens == 4_048

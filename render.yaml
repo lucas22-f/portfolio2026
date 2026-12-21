@@ -10,11 +10,11 @@ services:
     healthCheckPath: /health
     envVars:
       - key: OPENAI_MODEL
-        value: gpt-5-mini
+        value: gpt-6-luna
       - key: OPENAI_INPUT_COST_PER_MILLION
-        value: "0.25"
+        value: "0.10"
       - key: OPENAI_OUTPUT_COST_PER_MILLION
-        value: "2.00"
+        value: "0.50"
       - key: CHAT_MONTHLY_WARNING_USD
         value: "3"
       - key: CHAT_MONTHLY_BUDGET_USD

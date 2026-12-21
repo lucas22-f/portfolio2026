@@ -164,6 +164,39 @@ def test_model_prices_and_budget_overrides_fail_closed_when_unsafe() -> None:
         BudgetConfig.from_environment({"CHAT_MONTHLY_BUDGET_USD": "5.01"}, "gpt-5-mini")
 
 
+def test_gpt6_luna_becomes_the_documented_default_with_published_floor() -> None:
+    defaults = BudgetConfig.from_environment({}, "gpt-6-luna")
+    assert defaults.input_cost_per_million == Decimal("0.10")
+    assert defaults.output_cost_per_million == Decimal("0.50")
+    assert BudgetConfig().input_cost_per_million == Decimal("0.10")
+    assert BudgetConfig().output_cost_per_million == Decimal("0.50")
+    assert defaults.turn_reservation_usd == Decimal("0.014824")
+
+    with pytest.raises(
+        ValueError,
+        match="gpt-6-luna token prices cannot be configured below published rates",
+    ):
+        BudgetConfig.from_environment(
+            {"OPENAI_INPUT_COST_PER_MILLION": "0.05"}, "gpt-6-luna"
+        )
+    with pytest.raises(ValueError, match="below published rates"):
+        BudgetConfig.from_environment(
+            {"OPENAI_OUTPUT_COST_PER_MILLION": "0.25"}, "gpt-6-luna"
+        )
+
+
+def test_unknown_model_still_accepts_only_both_explicit_prices() -> None:
+    override = BudgetConfig.from_environment(
+        {
+            "OPENAI_INPUT_COST_PER_MILLION": "1",
+            "OPENAI_OUTPUT_COST_PER_MILLION": "9",
+        },
+        "unknown-model",
+    )
+    assert override.input_cost_per_million == Decimal("1")
+    assert override.output_cost_per_million == Decimal("9")
+
+
 def test_migration_encodes_atomic_month_lock_and_service_role_rpcs() -> None:
     migration = (
         Path(__file__).parents[1]
@@ -313,7 +346,12 @@ def test_api_settles_cumulative_provider_usage_before_completion(
         provider_model="gpt-5-mini",
         service_token="test-token",
         budget_store=store,
-        budget_config=BudgetConfig(max_input_tokens=12_000_000, max_output_tokens=1),
+        budget_config=BudgetConfig(
+            max_input_tokens=12_000_000,
+            max_output_tokens=1,
+            input_cost_per_million=Decimal("0.25"),
+            output_cost_per_million=Decimal("2.00"),
+        ),
     )
     caplog.set_level(logging.WARNING)
     response = TestClient(app).post(
@@ -358,7 +396,12 @@ def test_warning_month_is_the_reservation_month_when_turn_crosses_utc_boundary(
             provider=provider,
             service_token="test-token",
             budget_store=store,
-            budget_config=BudgetConfig(max_input_tokens=12_000_000, max_output_tokens=1),
+            budget_config=BudgetConfig(
+                max_input_tokens=12_000_000,
+                max_output_tokens=1,
+                input_cost_per_million=Decimal("0.25"),
+                output_cost_per_million=Decimal("2.00"),
+            ),
         )
     )
     caplog.set_level(logging.WARNING)
